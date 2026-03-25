@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mantenimiento Predictivo — Sistema de Monitoreo Industrial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cyan:    #22d3ee;
+    --green:   #22c55e;
+    --yellow:  #f59e0b;
+    --red:     #ef4444;
+    --blue:    #3b82f6;
+    --bg:      #080d14;
+    --bg2:     #0d1520;
+    --bg3:     #111a27;
+    --border:  #1e2d3d;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --dim:     #334155;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid BG */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(34,211,238,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34,211,238,.025) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* Scanner sweep */
+  body::after {
+    content: '';
+    position: fixed; left: 0; top: -60%; width: 100%; height: 60%;
+    pointer-events: none; z-index: 0;
+    background: linear-gradient(to bottom, transparent, rgba(34,211,238,.025) 50%, transparent);
+    animation: scan 6s linear infinite;
+  }
+
+  @keyframes scan { to { top: 160%; } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 20px 32px; }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(8,13,20,.92);
+    backdrop-filter: blur(8px);
+  }
+
+  .header-inner {
+    max-width: 1400px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+
+  .header-brand { display: flex; align-items: center; gap: 14px; }
+  .brand-bar { width: 4px; height: 40px; background: var(--cyan); border-radius: 2px; flex-shrink: 0; }
+
+  .brand-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: .25em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 2px;
+  }
+
+  .brand-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px; font-weight: 900; text-transform: uppercase;
+    color: #fff; letter-spacing: .04em;
+  }
+
+  .brand-title span { color: var(--cyan); }
+
+  .header-right { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+
+  .uptime-box { text-align: right; }
+  .uptime-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--muted); }
+  #uptime-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px; font-weight: 700; color: var(--cyan);
+  }
+
+  .status-dot-wrap { display: flex; align-items: center; gap: 6px; }
+  #online-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); transition: background .4s; }
+  #online-dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  #online-label { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  #machine-badge {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    padding: 5px 12px; border-radius: 5px; border: 1px solid;
+    display: flex; align-items: center; gap: 6px;
+    transition: all .4s;
+  }
+
+  /* ── GRID ── */
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px; padding-top: 20px;
+  }
+
+  @media (max-width: 1024px) { .dashboard { grid-template-columns: 1fr; } }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+
+  .section-num {
+    width: 22px; height: 22px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    background: rgba(34,211,238,.12); color: var(--cyan);
+    border: 1px solid rgba(34,211,238,.25);
+  }
+
+  .section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; color: #94a3b8;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: rgba(13,21,32,.7); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px;
+  }
+
+  /* ── SENSOR CARD ── */
+  .sensor-card {
+    border-radius: 10px; padding: 14px;
+    margin-bottom: 10px; border: 1px solid; transition: all .4s;
+  }
+
+  .sensor-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  }
+
+  .sensor-name {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: #94a3b8;
+  }
+
+  .sensor-status-badge {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px;
+    padding: 2px 8px; border-radius: 4px; border: 1px solid; transition: all .4s;
+  }
+
+  .sensor-body {
+    display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 10px;
+  }
+
+  .sensor-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 30px; font-weight: 900; line-height: 1; transition: color .4s;
+  }
+
+  .sensor-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .sensor-unit { font-size: 11px; color: var(--muted); font-family: monospace; }
+
+  .spark-canvas { display: block; }
+
+  .sensor-bar-wrap { position: relative; height: 6px; border-radius: 4px; background: #1e2d3d; overflow: visible; }
+  .sensor-bar-fill { height: 100%; border-radius: 4px; transition: width .5s; }
+  .sensor-bar-marker {
+    position: absolute; top: -2px; width: 2px; height: 10px; border-radius: 1px;
+  }
+
+  .sensor-bar-labels {
+    display: flex; justify-content: space-between;
+    font-size: 10px; margin-top: 4px; color: var(--muted); font-family: monospace;
+  }
+
+  /* ── EVENT LOG ── */
+  .event-log {
+    background: rgba(5,10,18,.6); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px; margin-top: 10px;
+  }
+
+  .log-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: .1em; margin-bottom: 8px;
+  }
+
+  #log-list {
+    max-height: 120px; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 3px;
+  }
+
+  #log-list::-webkit-scrollbar { width: 3px; }
+  #log-list::-webkit-scrollbar-track { background: transparent; }
+  #log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-entry {
+    display: flex; gap: 8px;
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+  }
+
+  .log-time { color: var(--muted); flex-shrink: 0; }
+
+  /* ── MOTOR / CENTER COLUMN ── */
+  .motor-panel {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 20px;
+  }
+
+  #motor-ring {
+    position: relative; width: 140px; height: 140px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .ring-outer, .ring-inner {
+    position: absolute; border-radius: 50%; border: 2px solid;
+    transition: border-color .5s;
+  }
+  .ring-outer { inset: 0; opacity: .2; }
+  .ring-inner { inset: 12px; border-style: dashed; opacity: .3; }
+
+  .ring-glow {
+    position: absolute; inset: 20px; border-radius: 50%;
+    transition: background .5s;
+  }
+
+  #gear-svg {
+    position: relative; z-index: 1; transition: color .5s;
+  }
+
+  @keyframes spin-slow { to { transform: rotate(360deg); } }
+  @keyframes spin-fast { to { transform: rotate(360deg); } }
+  @keyframes ping { 0%,100%{opacity:.15;transform:scale(1)} 50%{opacity:.05;transform:scale(1.08)} }
+
+  .spin-slow { animation: spin-slow 4s linear infinite; }
+  .spin-fast { animation: spin-fast 1.4s linear infinite; }
+
+  .ring-ping {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: var(--yellow); animation: ping 1.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  #fault-icon {
+    position: absolute; display: none;
+    width: 36px; height: 36px; z-index: 2;
+  }
+
+  #motor-status-label {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20px; font-weight: 900; text-transform: uppercase;
+    letter-spacing: .05em; text-align: center; transition: color .4s;
+  }
+
+  /* ── GAUGES ── */
+  .gauges-row { display: flex; gap: 8px; width: 100%; }
+  .gauge-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .gauge-name { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--muted); }
+
+  /* ── ML DIAGNOSTIC ── */
+  .ml-box {
+    width: 100%; border-radius: 10px; padding: 14px; border: 1px solid; transition: all .5s;
+  }
+
+  .ml-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+  .ml-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  .ml-status-text {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    margin-left: auto; transition: color .4s;
+  }
+
+  .ml-msg { font-size: 13px; line-height: 1.5; color: #cbd5e1; }
+
+  .curriculum-box {
+    background: rgba(5,10,18,.5); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+  }
+
+  /* ── KPIs ── */
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+
+  .kpi-card {
+    background: rgba(5,10,18,.6); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .kpi-header { display: flex; align-items: center; gap: 6px; }
+  .kpi-label { font-size: 10px; color: var(--muted); font-family: monospace; }
+  .kpi-value {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 26px; font-weight: 900; line-height: 1;
+  }
+  .kpi-sub { font-size: 10px; color: #475569; }
+
+  /* ── COST COMPARE ── */
+  .cost-compare { background: rgba(5,10,18,.6); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .cost-row { margin-bottom: 10px; }
+  .cost-row-header { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
+  .cost-label { color: #94a3b8; }
+  .cost-amount { font-family: 'Share Tech Mono', monospace; font-weight: 700; }
+  .cost-bar-bg { height: 5px; border-radius: 3px; background: var(--border); }
+  .cost-bar-fill { height: 100%; border-radius: 3px; transition: width .5s; }
+  .cost-note { font-size: 11px; color: var(--muted); padding-top: 8px; border-top: 1px solid var(--border); margin-top: 8px; }
+  .cost-note span { color: var(--cyan); font-weight: 700; }
+
+  /* ── CONTROL PANEL ── */
+  .control-panel {
+    background: var(--bg3); border: 1px solid var(--dim);
+    border-radius: 12px; padding: 18px;
+  }
+
+  .panel-title {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 16px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; color: #94a3b8;
+  }
+
+  .ctrl-btn {
+    width: 100%; padding: 12px 16px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px; font-weight: 700; letter-spacing: .05em;
+    border: 1px solid; cursor: pointer; transition: all .2s;
+    margin-bottom: 10px; text-transform: uppercase;
+  }
+
+  .ctrl-btn:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+
+  .ctrl-btn:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .ctrl-btn:not(:disabled):active { transform: translateY(0); }
+
+  .btn-start {
+    background: #064e3b; border-color: #059669; color: #34d399;
+  }
+
+  .btn-pause {
+    background: #1e293b; border-color: #334155; color: #94a3b8;
+  }
+
+  .btn-wear {
+    background: #2a1a00; border-color: #92400e; color: #fbbf24;
+  }
+
+  .btn-predictive {
+    background: #0c1a3a; border-color: var(--blue); color: #93c5fd;
+    box-shadow: 0 0 16px rgba(59,130,246,.15);
+  }
+
+  .btn-repair {
+    background: #450a0a; border-color: var(--red); color: #fca5a5;
+    animation: fault-pulse 1s ease-in-out infinite;
+  }
+
+  @keyframes fault-pulse { 0%,100%{box-shadow:0 0 8px rgba(239,68,68,.4)} 50%{box-shadow:0 0 20px rgba(239,68,68,.7)} }
+
+  .flow-hint { padding-top: 12px; border-top: 1px solid var(--border); margin-top: 4px; }
+  .flow-hint-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: #475569; margin-bottom: 6px; }
+  .flow-hint-steps { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .flow-hint-steps .s1 { color: var(--cyan); }
+  .flow-hint-steps .s2 { color: var(--yellow); }
+  .flow-hint-steps .s3 { color: #93c5fd; }
+
+  /* SVG icons inline */
+  .icon { display: inline-block; vertical-align: middle; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="header-inner">
+    <div class="header-brand">
+      <div class="brand-bar"></div>
+      <div>
+        <div class="brand-sub">Sistema de Monitoreo Industrial</div>
+        <div class="brand-title">Mantenimiento <span>Predictivo</span></div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="uptime-box">
+        <div class="uptime-label">UPTIME</div>
+        <div id="uptime-val">000d 00h</div>
+      </div>
+      <div class="status-dot-wrap">
+        <div id="online-dot"></div>
+        <span id="online-label">DETENIDO</span>
+      </div>
+      <div id="machine-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        <span id="badge-text">OPERACIONAL</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="dashboard">
+
+    <!-- ══════════════════════════════════
+         COLUMNA 1 — SENSORES IoT
+    ═══════════════════════════════════ -->
+    <div>
+      <div class="section-label">
+        <div class="section-num">01</div>
+        <div class="section-title">Sensores IoT</div>
+      </div>
+
+      <!-- Temperatura -->
+      <div class="sensor-card" id="card-temp">
+        <div class="sensor-header">
+          <div class="sensor-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            Temperatura
+          </div>
+          <div class="sensor-status-badge" id="badge-temp">NOMINAL</div>
+        </div>
+        <div class="sensor-body">
+          <div class="sensor-value" id="val-temp">65.0</div>
+          <div class="sensor-right">
+            <div class="sensor-unit">°C</div>
+            <canvas class="spark-canvas" id="spark-temp" width="120" height="32"></canvas>
+          </div>
+        </div>
+        <div class="sensor-bar-wrap" id="bar-temp-wrap">
+          <div class="sensor-bar-fill" id="bar-temp" style="width:59%"></div>
+          <div class="sensor-bar-marker" id="marker-alert-temp" style="background:var(--yellow)"></div>
+          <div class="sensor-bar-marker" id="marker-fail-temp" style="background:var(--red)"></div>
+        </div>
+        <div class="sensor-bar-labels">
+          <span>0</span>
+          <span style="color:var(--yellow)">⚠ 80</span>
+          <span style="color:var(--red)">✕ 95</span>
+          <span>110</span>
+        </div>
+      </div>
+
+      <!-- Vibración -->
+      <div class="sensor-card" id="card-vib">
+        <div class="sensor-header">
+          <div class="sensor-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Vibración
+          </div>
+          <div class="sensor-status-badge" id="badge-vib">NOMINAL</div>
+        </div>
+        <div class="sensor-body">
+          <div class="sensor-value" id="val-vib">1.5</div>
+          <div class="sensor-right">
+            <div class="sensor-unit">mm/s</div>
+            <canvas class="spark-canvas" id="spark-vib" width="120" height="32"></canvas>
+          </div>
+        </div>
+        <div class="sensor-bar-wrap" id="bar-vib-wrap">
+          <div class="sensor-bar-fill" id="bar-vib" style="width:15%"></div>
+          <div class="sensor-bar-marker" id="marker-alert-vib" style="background:var(--yellow)"></div>
+          <div class="sensor-bar-marker" id="marker-fail-vib" style="background:var(--red)"></div>
+        </div>
+        <div class="sensor-bar-labels">
+          <span>0</span>
+          <span style="color:var(--yellow)">⚠ 4.5</span>
+          <span style="color:var(--red)">✕ 7.0</span>
+          <span>10</span>
+        </div>
+      </div>
+
+      <!-- Presión -->
+      <div class="sensor-card" id="card-pres">
+        <div class="sensor-header">
+          <div class="sensor-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+            Presión
+          </div>
+          <div class="sensor-status-badge" id="badge-pres">NOMINAL</div>
+        </div>
+        <div class="sensor-body">
+          <div class="sensor-value" id="val-pres">35.0</div>
+          <div class="sensor-right">
+            <div class="sensor-unit">psi</div>
+            <canvas class="spark-canvas" id="spark-pres" width="120" height="32"></canvas>
+          </div>
+        </div>
+        <div class="sensor-bar-wrap" id="bar-pres-wrap">
+          <div class="sensor-bar-fill" id="bar-pres" style="width:44%"></div>
+          <div class="sensor-bar-marker" id="marker-alert-pres" style="background:var(--yellow)"></div>
+          <div class="sensor-bar-marker" id="marker-fail-pres" style="background:var(--red)"></div>
+        </div>
+        <div class="sensor-bar-labels">
+          <span>0</span>
+          <span style="color:var(--yellow)">⚠ 50</span>
+          <span style="color:var(--red)">✕ 65</span>
+          <span>80</span>
+        </div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="event-log">
+        <div class="log-label">// EVENT LOG</div>
+        <div id="log-list">
+          <div class="log-entry"><span class="log-time">T+0000h</span><span style="color:var(--muted)">Sistema iniciado. Esperando arranque...</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         COLUMNA 2 — MOTOR + ML
+    ═══════════════════════════════════ -->
+    <div>
+      <div class="section-label">
+        <div class="section-num">02</div>
+        <div class="section-title">Diagnóstico IA</div>
+      </div>
+
+      <div class="card motor-panel" style="margin-bottom:12px">
+
+        <!-- Motor visual -->
+        <div id="motor-ring">
+          <div class="ring-outer" id="ring-outer"></div>
+          <div class="ring-inner" id="ring-inner"></div>
+          <div class="ring-glow" id="ring-glow"></div>
+          <div id="ring-ping" class="ring-ping" style="display:none"></div>
+
+          <div id="gear-svg" class="spin-slow">
+            <!-- Gear SVG -->
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" id="gear-icon">
+              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </div>
+
+          <!-- Fault overlay -->
+          <svg id="fault-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" style="position:absolute;width:36px;height:36px;display:none;filter:drop-shadow(0 0 8px #ef4444)">
+            <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/>
+            <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+
+        <div id="motor-status-label" style="color:var(--cyan)">OPERACIÓN NORMAL</div>
+
+        <!-- Radial Gauges -->
+        <div class="gauges-row">
+          <div class="gauge-item">
+            <canvas id="gauge-temp" width="100" height="70"></canvas>
+            <div class="gauge-name">TEMP</div>
+          </div>
+          <div class="gauge-item">
+            <canvas id="gauge-vib" width="100" height="70"></canvas>
+            <div class="gauge-name">VIB</div>
+          </div>
+          <div class="gauge-item">
+            <canvas id="gauge-pres" width="100" height="70"></canvas>
+            <div class="gauge-name">PRES</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ML Diagnostic -->
+      <div class="ml-box" id="ml-box">
+        <div class="ml-header">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="ml-icon"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M9 2v2M2 15h2M2 9h2M15 20v2M9 20v2M20 15h2M20 9h2"/></svg>
+          <span style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em">DIAGNÓSTICO IA / ML</span>
+          <div class="ml-dot" id="ml-dot" style="background:var(--cyan)"></div>
+          <span class="ml-status-text" id="ml-status-text" style="color:var(--cyan)">NORMAL</span>
+        </div>
+        <div class="ml-msg" id="ml-msg">Todos los parámetros dentro de rangos normales. El modelo predictivo no detecta patrones de degradación.</div>
+      </div>
+
+      <!-- Curriculum -->
+      <div class="curriculum-box" style="margin-top:10px">
+        <div class="log-label">// VINCULACIÓN CURRICULAR</div>
+        <p style="font-size:11px;color:#64748b">Física I &nbsp;·&nbsp; Electrotecnia &nbsp;·&nbsp; Sistemas de Control &nbsp;·&nbsp; Machine Learning Industrial</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         COLUMNA 3 — MÉTRICAS + CONTROL
+    ═══════════════════════════════════ -->
+    <div>
+      <div class="section-label">
+        <div class="section-num">03</div>
+        <div class="section-title">Métricas &amp; Control</div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <div class="kpi-label">Costo Total</div>
+          </div>
+          <div class="kpi-value" id="kpi-cost" style="color:var(--red)">$0</div>
+          <div class="kpi-sub">acumulado</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            <div class="kpi-label">Ahorro Est.</div>
+          </div>
+          <div class="kpi-value" id="kpi-savings" style="color:var(--green)">$0</div>
+          <div class="kpi-sub">vs correctivo</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <div class="kpi-label">Predictivos</div>
+          </div>
+          <div class="kpi-value" id="kpi-pred" style="color:var(--cyan)">0</div>
+          <div class="kpi-sub">intervenciones</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <div class="kpi-label">Fallos</div>
+          </div>
+          <div class="kpi-value" id="kpi-fail" style="color:var(--yellow)">0</div>
+          <div class="kpi-sub">inesperados</div>
+        </div>
+      </div>
+
+      <!-- Cost compare -->
+      <div class="cost-compare">
+        <div class="log-label">// ANÁLISIS DE COSTOS</div>
+        <div class="cost-row">
+          <div class="cost-row-header">
+            <span class="cost-label">Mantenimiento Predictivo</span>
+            <span class="cost-amount" style="color:var(--cyan)">$500</span>
+          </div>
+          <div class="cost-bar-bg"><div class="cost-bar-fill" style="width:14%;background:var(--cyan)"></div></div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-row-header">
+            <span class="cost-label">Mantenimiento Correctivo</span>
+            <span class="cost-amount" style="color:var(--red)">$3,500</span>
+          </div>
+          <div class="cost-bar-bg"><div class="cost-bar-fill" style="width:100%;background:var(--red)"></div></div>
+        </div>
+        <div class="cost-note">El mantenimiento predictivo reduce costos en hasta un <span>86%</span> vs correctivo.</div>
+      </div>
+
+      <!-- Control Panel -->
+      <div class="control-panel">
+        <div class="panel-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Panel de Control
+        </div>
+
+        <button id="btn-toggle" class="ctrl-btn btn-start" onclick="toggleSimulation()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5,3 19,12 5,21"/></svg>
+          Iniciar Motor
+        </button>
+
+        <button id="btn-wear" class="ctrl-btn btn-wear" onclick="injectWear()" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          Simular Desgaste
+        </button>
+
+        <button id="btn-action" class="ctrl-btn btn-predictive" onclick="doAction()" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Mantenimiento Predictivo — $500
+        </button>
+
+        <div class="flow-hint">
+          <div class="flow-hint-label">// FLUJO DE OPERACIÓN</div>
+          <div class="flow-hint-steps">
+            <span class="s1">Iniciar</span> <span>→</span>
+            <span class="s2">Simular Desgaste</span> <span>→</span>
+            <span class="s3">Mantenimiento</span>
+            <span style="color:#475569;font-style:italic">(o espera fallo)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .dashboard -->
+</div><!-- .wrap -->
+
+<script>
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+let state = {
+  running: false,
+  machineState: 'normal',   // normal | degradando | fallo
+  mlState: 'ok',            // ok | alerta | critico
+  sensors: { temp: 65, vib: 1.5, pres: 35 },
+  metrics: { uptime: 0, cost: 0, failures: 0, predictive: 0 },
+  history: { temp: [], vib: [], pres: [] },
+  tick: 0,
+  interval: null,
+  prevMlState: 'ok',
+};
+
+const THRESH = {
+  temp: { alert: 80, fail: 95, max: 110 },
+  vib:  { alert: 4.5, fail: 7.0, max: 10 },
+  pres: { alert: 50, fail: 65, max: 80 },
+};
+const COST_PRED = 500, COST_CORR = 3500;
+const MAX_HIST = 30;
+
+// ─────────────────────────────────────────────
+//  SIMULATION LOOP
+// ─────────────────────────────────────────────
+function tick() {
+  const s = state.sensors;
+  if (state.machineState === 'normal') {
+    s.temp = clamp(s.temp + rnd(2,-1), 60, 75);
+    s.vib  = clamp(s.vib  + rnd(.4,-.2), 1.0, 2.5);
+    s.pres = clamp(s.pres + rnd(2,-1), 30, 42);
+  } else if (state.machineState === 'degradando') {
+    s.temp += Math.random() * 1.5 + 0.5;
+    s.vib  += Math.random() * 0.3 + 0.1;
+    s.pres += Math.random() * 1.2 + 0.4;
+  } else {
+    s.temp = 25; s.vib = 0; s.pres = 0;
+  }
+
+  // append history
+  ['temp','vib','pres'].forEach(k => {
+    state.history[k].push(state.sensors[k]);
+    if (state.history[k].length > MAX_HIST) state.history[k].shift();
+  });
+
+  if (state.machineState !== 'fallo') {
+    state.metrics.uptime++;
+    state.tick++;
+  }
+
+  checkML();
+  render();
+}
+
+function checkML() {
+  const s = state.sensors;
+  if (state.machineState === 'fallo') { state.mlState = 'critico'; return; }
+
+  if (s.temp >= THRESH.temp.fail || s.vib >= THRESH.vib.fail || s.pres >= THRESH.pres.fail) {
+    state.machineState = 'fallo';
+    state.mlState = 'critico';
+    state.metrics.failures++;
+    state.metrics.cost += COST_CORR;
+    stopSimulation();
+    addLog(`FALLO CATASTRÓFICO — Costo $${COST_CORR}`, 'error');
+    return;
+  }
+
+  const wasAlert = state.mlState === 'alerta';
+  if (s.temp >= THRESH.temp.alert || s.vib >= THRESH.vib.alert || s.pres >= THRESH.pres.alert) {
+    state.mlState = 'alerta';
+    if (!wasAlert) addLog('⚠ Anomalía detectada por IA', 'warn');
+  } else {
+    state.mlState = 'ok';
+  }
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function rnd(range, offset) { return Math.random() * range + offset; }
+
+// ─────────────────────────────────────────────
+//  CONTROLS
+// ─────────────────────────────────────────────
+function toggleSimulation() {
+  if (state.machineState === 'fallo') return;
+  if (state.running) stopSimulation();
+  else startSimulation();
+}
+
+function startSimulation() {
+  state.running = true;
+  state.interval = setInterval(tick, 1000);
+  addLog('▶ Motor iniciado', 'info');
+}
+
+function stopSimulation() {
+  state.running = false;
+  clearInterval(state.interval);
+  if (state.machineState !== 'fallo') addLog('⏸ Motor pausado', 'info');
+}
+
+function injectWear() {
+  if (state.machineState !== 'normal' || !state.running) return;
+  state.machineState = 'degradando';
+  addLog('↓ Desgaste inyectado en sistema', 'warn');
+  render();
+}
+
+function doAction() {
+  if (state.machineState === 'fallo') {
+    // Repair
+    state.machineState = 'normal';
+    state.mlState = 'ok';
+    state.sensors = { temp: 65, vib: 1.5, pres: 35 };
+    addLog(`⚙ Reparación correctiva completada — $${COST_CORR}`, 'error');
+    startSimulation();
+  } else if (state.mlState === 'alerta') {
+    // Predictive maintenance
+    state.machineState = 'normal';
+    state.mlState = 'ok';
+    state.sensors = { temp: 65, vib: 1.5, pres: 35 };
+    state.metrics.predictive++;
+    state.metrics.cost += COST_PRED;
+    addLog(`✓ Mantenimiento predictivo — $${COST_PRED}`, 'success');
+    if (!state.running) startSimulation();
+  }
+  render();
+}
+
+// ─────────────────────────────────────────────
+//  LOG
+// ─────────────────────────────────────────────
+function addLog(msg, type) {
+  const time = `T+${String(state.tick).padStart(4,'0')}h`;
+  const colors = { error:'#ef4444', warn:'#f59e0b', success:'#22c55e', info:'#64748b' };
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.innerHTML = `<span class="log-time">${time}</span><span style="color:${colors[type]||'#94a3b8'}">${msg}</span>`;
+  const list = document.getElementById('log-list');
+  list.prepend(div);
+  if (list.children.length > 20) list.removeChild(list.lastChild);
+}
+
+// ─────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────
+function getColor(v, thresh) {
+  if (v >= thresh.fail) return '#ef4444';
+  if (v >= thresh.alert) return '#f59e0b';
+  return '#22d3ee';
+}
+
+function render() {
+  const { sensors: s, machineState: ms, mlState, metrics } = state;
+
+  // ── Uptime
+  const days = Math.floor(metrics.uptime / 24);
+  const hrs  = metrics.uptime % 24;
+  document.getElementById('uptime-val').textContent = `${String(days).padStart(3,'0')}d ${String(hrs).padStart(2,'0')}h`;
+
+  // ── Online dot
+  const dot = document.getElementById('online-dot');
+  dot.classList.toggle('active', state.running);
+  document.getElementById('online-label').textContent = state.running ? 'EN LÍNEA' : 'DETENIDO';
+
+  // ── Machine badge
+  const badge = document.getElementById('machine-badge');
+  const machineColor = ms === 'fallo' ? '#ef4444' : ms === 'degradando' ? '#f59e0b' : '#22d3ee';
+  const badgeText = ms === 'normal' ? 'OPERACIONAL' : ms === 'degradando' ? 'DEGRADANDO' : 'FALLO CRÍTICO';
+  badge.style.color = machineColor;
+  badge.style.borderColor = machineColor + '66';
+  badge.style.background = machineColor + '11';
+  document.getElementById('badge-text').textContent = badgeText;
+
+  // ── Sensor cards
+  renderSensor('temp', s.temp, THRESH.temp);
+  renderSensor('vib',  s.vib,  THRESH.vib);
+  renderSensor('pres', s.pres, THRESH.pres);
+
+  // ── Sparklines
+  renderSparkline('spark-temp', state.history.temp, THRESH.temp);
+  renderSparkline('spark-vib',  state.history.vib,  THRESH.vib);
+  renderSparkline('spark-pres', state.history.pres, THRESH.pres);
+
+  // ── Gauges
+  renderGauge('gauge-temp', s.temp, THRESH.temp, '°C');
+  renderGauge('gauge-vib',  s.vib,  THRESH.vib,  'mm/s');
+  renderGauge('gauge-pres', s.pres, THRESH.pres, 'psi');
+
+  // ── Motor icon
+  const gear = document.getElementById('gear-svg');
+  const gearIcon = document.getElementById('gear-icon');
+  const faultIcon = document.getElementById('fault-icon');
+  gear.className = ms === 'fallo' ? '' : ms === 'degradando' ? 'spin-fast' : 'spin-slow';
+  gearIcon.style.color = machineColor;
+  faultIcon.style.display = ms === 'fallo' ? 'block' : 'none';
+  document.getElementById('ring-outer').style.borderColor = machineColor;
+  document.getElementById('ring-inner').style.borderColor = machineColor;
+  document.getElementById('ring-glow').style.background = `radial-gradient(circle, ${machineColor}18, transparent)`;
+  document.getElementById('ring-ping').style.display = ms === 'degradando' ? 'block' : 'none';
+
+  const statusLabels = { normal:'OPERACIÓN NORMAL', degradando:'DESGASTE ACTIVO', fallo:'FUERA DE SERVICIO' };
+  const statusEl = document.getElementById('motor-status-label');
+  statusEl.textContent = statusLabels[ms];
+  statusEl.style.color = machineColor;
+
+  // ── ML Box
+  const mlColors = { ok:'#22d3ee', alerta:'#f59e0b', critico:'#ef4444' };
+  const mlBg     = { ok:'#022c2c', alerta:'#2a1a00', critico:'#200a0a' };
+  const mlBorder = { ok:'rgba(34,211,238,.25)', alerta:'rgba(245,158,11,.25)', critico:'rgba(239,68,68,.4)' };
+  const mlMsgs   = {
+    ok: 'Todos los parámetros dentro de rangos normales. El modelo predictivo no detecta patrones de degradación.',
+    alerta: '⚠ Patrón de degradación detectado. El algoritmo recomienda intervención preventiva inmediata para evitar fallo catastrófico.',
+    critico: '✕ Fallo catastrófico confirmado. El equipo ha excedido umbrales críticos y ha dejado de operar. Requiere reparación correctiva.',
+  };
+  const mlBox = document.getElementById('ml-box');
+  mlBox.style.background = mlBg[mlState];
+  mlBox.style.borderColor = mlBorder[mlState];
+  document.getElementById('ml-dot').style.background = mlColors[mlState];
+  document.getElementById('ml-status-text').style.color = mlColors[mlState];
+  document.getElementById('ml-status-text').textContent = mlState === 'ok' ? 'NORMAL' : mlState === 'alerta' ? 'ANOMALÍA' : 'CRÍTICO';
+  document.getElementById('ml-msg').textContent = mlMsgs[mlState];
+
+  // ── KPIs
+  document.getElementById('kpi-cost').textContent = '$' + metrics.cost.toLocaleString();
+  const savings = metrics.predictive * (COST_CORR - COST_PRED);
+  document.getElementById('kpi-savings').textContent = '$' + Math.max(0, savings).toLocaleString();
+  document.getElementById('kpi-pred').textContent = metrics.predictive;
+  document.getElementById('kpi-fail').textContent = metrics.failures;
+
+  // ── Buttons
+  const btnToggle = document.getElementById('btn-toggle');
+  const btnWear   = document.getElementById('btn-wear');
+  const btnAction = document.getElementById('btn-action');
+
+  if (ms === 'fallo') {
+    btnToggle.disabled = true;
+    btnWear.disabled = true;
+    btnAction.disabled = false;
+    btnAction.className = 'ctrl-btn btn-repair';
+    btnAction.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg> Reparar Fallo — $${COST_CORR.toLocaleString()}`;
+  } else {
+    btnToggle.disabled = false;
+    btnToggle.className = state.running ? 'ctrl-btn btn-pause' : 'ctrl-btn btn-start';
+    btnToggle.innerHTML = state.running
+      ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pausar Simulación`
+      : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg> Iniciar Motor`;
+
+    btnWear.disabled = ms !== 'normal' || !state.running;
+
+    if (mlState === 'alerta') {
+      btnAction.disabled = false;
+      btnAction.className = 'ctrl-btn btn-predictive';
+      btnAction.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Mantenimiento Predictivo — $${COST_PRED.toLocaleString()}`;
+    } else {
+      btnAction.disabled = true;
+      btnAction.className = 'ctrl-btn btn-predictive';
+      btnAction.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Mantenimiento Predictivo — $${COST_PRED.toLocaleString()}`;
+    }
+  }
+}
+
+function renderSensor(key, val, thresh) {
+  const col = getColor(val, thresh);
+  const status = val >= thresh.fail ? 'FALLO' : val >= thresh.alert ? 'ALERTA' : 'NOMINAL';
+  const bg = val >= thresh.fail ? 'rgba(239,68,68,.08)' : val >= thresh.alert ? 'rgba(245,158,11,.08)' : 'rgba(34,211,238,.05)';
+  const bc = col + '44';
+
+  const card = document.getElementById(`card-${key}`);
+  if (card) { card.style.background = bg; card.style.borderColor = bc; }
+
+  const valEl = document.getElementById(`val-${key}`);
+  if (valEl) { valEl.textContent = val.toFixed(1); valEl.style.color = col; }
+
+  const badgeEl = document.getElementById(`badge-${key}`);
+  if (badgeEl) {
+    badgeEl.textContent = status;
+    badgeEl.style.color = col;
+    badgeEl.style.borderColor = col + '44';
+    badgeEl.style.background = col + '18';
+  }
+
+  const barEl = document.getElementById(`bar-${key}`);
+  if (barEl) {
+    const pct = Math.min((val / thresh.max) * 100, 100);
+    barEl.style.width = pct + '%';
+    barEl.style.background = `linear-gradient(90deg, ${col}88, ${col})`;
+  }
+
+  const alertM = document.getElementById(`marker-alert-${key}`);
+  const failM  = document.getElementById(`marker-fail-${key}`);
+  if (alertM) alertM.style.left = ((thresh.alert / thresh.max) * 100) + '%';
+  if (failM)  failM.style.left  = ((thresh.fail  / thresh.max) * 100) + '%';
+}
+
+// ── SPARKLINE ──
+function renderSparkline(id, data, thresh) {
+  const canvas = document.getElementById(id);
+  if (!canvas || data.length < 2) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const last = data[data.length - 1];
+  const col = getColor(last, thresh);
+  const pad = 3;
+  const pts = data.map((v, i) => ({
+    x: pad + (i / (data.length - 1)) * (W - pad * 2),
+    y: H - pad - (v / thresh.max) * (H - pad * 2)
+  }));
+
+  ctx.beginPath();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+
+  // dot at end
+  const last_pt = pts[pts.length - 1];
+  ctx.beginPath();
+  ctx.arc(last_pt.x, last_pt.y, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+
+// ── RADIAL GAUGE ──
+function renderGauge(id, value, thresh, unit) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2, cy = H * 0.82;
+  const r = Math.min(W, H) * 0.55;
+  const startAngle = Math.PI * 0.75;
+  const totalAngle = Math.PI * 1.5;
+  const pct = Math.min(value / thresh.max, 1);
+  const alertPct = thresh.alert / thresh.max;
+  const failPct  = thresh.fail  / thresh.max;
+  const col = getColor(value, thresh);
+
+  const arcBg = [
+    { from: 0,         to: alertPct, color: '#1e3a4a' },
+    { from: alertPct,  to: failPct,  color: '#3a2a00' },
+    { from: failPct,   to: 1,        color: '#3a1010' },
+  ];
+  arcBg.forEach(({ from, to, color }) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, startAngle + from * totalAngle, startAngle + to * totalAngle);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  });
+
+  // Value arc
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, startAngle, startAngle + pct * totalAngle);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Needle
+  const needleAngle = startAngle + pct * totalAngle;
+  const nx = cx + (r - 12) * Math.cos(needleAngle);
+  const ny = cy + (r - 12) * Math.sin(needleAngle);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(nx, ny);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fillStyle = col;
+  ctx.fill();
+
+  // Value text
+  ctx.fillStyle = col;
+  ctx.font = `bold 13px 'Share Tech Mono', monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(value.toFixed(1), cx, cy - 8);
+  ctx.fillStyle = '#64748b';
+  ctx.font = `9px monospace`;
+  ctx.fillText(unit, cx, cy + 4);
+}
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+// Position bar markers after DOM is ready
+window.addEventListener('load', () => {
+  render();
+});
+</script>
+</body>
+</html>
